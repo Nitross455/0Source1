@@ -1,0 +1,237 @@
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JFrame;
+import javax.swing.JButton;
+import javax.swing.JTextField;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import java.awt.event.ActionListener;
+import java.awt.event.ActionEvent;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
+import java.io.IOException;
+
+public class Penny extends JFrame {
+    
+    public static void crearVentanaIngreso(String username) {
+        JFrame ventana1 = new JFrame("Ingresar 3 Números");
+        ventana1.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana1.setLayout(null);
+        ventana1.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        JLabel lbl1 = new JLabel("Saldo:");
+        int saldo = User_Login.obtenerSaldo(username);
+        JLabel lblSaldoValue = new JLabel(String.valueOf(saldo >= 0 ? saldo : 0));
+        javax.swing.JComboBox<String> lblPowerups = new javax.swing.JComboBox<>(User_Login.getInventoryDisplay(username));
+        lblPowerups.setToolTipText("Tus power-ups (desplegar para ver)");
+        
+        JLabel lbl2 = new JLabel("Apuesta:");
+        JTextField caja2 = new JTextField();
+        
+        JLabel lbl3 = new JLabel("Predicción:");
+        JTextField caja3 = new JTextField();
+
+        JButton botonSiguiente = new JButton("Guardar y Continuar");
+        JButton botonRegresar = new JButton("Volver al Lobby");
+
+        ventana1.add(lbl1); 
+        ventana1.add(lblSaldoValue);
+        ventana1.add(lblPowerups);
+        ventana1.add(lbl2); 
+        ventana1.add(caja2);
+        ventana1.add(lbl3); 
+        ventana1.add(caja3);
+        ventana1.add(botonSiguiente);
+        ventana1.add(botonRegresar);
+
+        final int baseWidth = 350;
+        final int baseHeight = 300;
+        ventana1.addComponentListener(new ComponentListener() {
+            private boolean isResizing = false;
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (isResizing) return;
+                isResizing = true;
+                int w = ventana1.getWidth();
+                int h = ventana1.getHeight();
+                double scaleX = (double) w / baseWidth;
+                double scaleY = (double) h / baseHeight;
+
+                lbl1.setBounds((int)(30 * scaleX), (int)(30 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                lblSaldoValue.setBounds((int)(110 * scaleX), (int)(30 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lbl2.setBounds((int)(30 * scaleX), (int)(70 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                caja2.setBounds((int)(110 * scaleX), (int)(70 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lbl3.setBounds((int)(30 * scaleX), (int)(110 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                caja3.setBounds((int)(110 * scaleX), (int)(110 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                botonSiguiente.setBounds((int)(80 * scaleX), (int)(170 * scaleY), (int)(180 * scaleX), (int)(35 * scaleY));
+                botonRegresar.setBounds((int)(80 * scaleX), (int)(210 * scaleY), (int)(180 * scaleX), (int)(35 * scaleY));
+                lblPowerups.setBounds((int)(280 * scaleX), (int)(30 * scaleY), (int)(280 * scaleX), (int)(25 * scaleY));
+                isResizing = false;
+            }
+
+            @Override
+            public void componentMoved(ComponentEvent e) {}
+            @Override
+            public void componentShown(ComponentEvent e) {}
+            @Override
+            public void componentHidden(ComponentEvent e) {}
+        });
+
+        botonSiguiente.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                try {
+                    Integer num1 = Integer.parseInt(caja2.getText());
+                    Integer num2 = Integer.parseInt(caja3.getText());
+                    Integer num3 = saldo;
+
+                    ventana1.dispose();
+
+                    crearVentanaResultados(username, num3, num1, num2);
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(ventana1, "Error: Ingrese números válidos", "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+
+        botonRegresar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventana1.dispose();
+                Lobby.showOrAskAndCreate(username);
+            }
+        });
+
+        ventana1.setVisible(true);
+    }
+
+    public static void crearVentanaResultados(String username, Integer money, Integer betVal, Integer userNum) {
+        JFrame ventana2 = new JFrame("Resultados");
+        ventana2.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana2.setLayout(null);
+        ventana2.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        PythonPennyRunner runner = new PythonPennyRunner();
+
+        try {
+            String output = runner.runPennyScript(money, betVal, userNum);
+            
+            int moneyOut = parseInt(output, "Money");
+            int result = parseInt(output, "Result");
+            int multiplier = parseInt(output, "Multiplier");
+
+            int startingMoney = money;
+            int newMoney = moneyOut;
+            if (username != null) {
+                String keyX2 = "penny_x2_next_win";
+                if (moneyOut > startingMoney && User_Login.getPowerupCount(username, keyX2) > 0) {
+                    int gain = moneyOut - startingMoney;
+                    newMoney += gain;
+                    User_Login.consumePowerup(username, keyX2, 1);
+                }
+                String freeKey = "free_penny_" + betVal;
+                if (User_Login.getPowerupCount(username, freeKey) > 0) {
+                    newMoney += betVal; // refund the bet
+                    User_Login.consumePowerup(username, freeKey, 1);
+                }
+                User_Login.actualizarSaldo(username, newMoney);
+            }
+
+            money = newMoney; 
+
+            JLabel res1 = new JLabel("Dinero: $" + money);
+            JLabel res2 = new JLabel("Apuesta: $" + betVal);
+            JLabel res3 = new JLabel("Tu Predicción: " + (userNum == 1 ? "Heads" : "Tails"));
+            JLabel res4 = new JLabel("Resultado: " + (result == 1 ? "Heads" : "Tails"));
+            JLabel textoExtra = new JLabel("" + (multiplier > 0 ? "¡Ganaste! Ganancia: $" + (betVal * multiplier) : "Perdiste. Mejor suerte la próxima."));
+
+            JButton botonRegresar = new JButton("Jugar de Nuevo");
+            JButton botonLobby = new JButton("Volver al Lobby");
+
+            ventana2.add(res1);
+            ventana2.add(res2);
+            ventana2.add(res3);
+            ventana2.add(res4);
+            ventana2.add(textoExtra);
+            ventana2.add(botonRegresar);
+            ventana2.add(botonLobby);
+
+            final int baseWidth = 450;
+            final int baseHeight = 250;
+            ventana2.addComponentListener(new ComponentListener() {
+                private boolean isResizing = false;
+
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    if (isResizing) return;
+                    isResizing = true;
+                    int w = ventana2.getWidth();
+                    int h = ventana2.getHeight();
+                    double scaleX = (double) w / baseWidth;
+                    double scaleY = (double) h / baseHeight;
+
+                    res1.setBounds((int)(30 * scaleX), (int)(20 * scaleY), (int)(300 * scaleX), (int)(25 * scaleY));
+                    res2.setBounds((int)(30 * scaleX), (int)(50 * scaleY), (int)(300 * scaleX), (int)(25 * scaleY));
+                    res3.setBounds((int)(30 * scaleX), (int)(80 * scaleY), (int)(300 * scaleX), (int)(25 * scaleY));
+                    res4.setBounds((int)(30 * scaleX), (int)(110 * scaleY), (int)(300 * scaleX), (int)(25 * scaleY));
+                    textoExtra.setBounds((int)(30 * scaleX), (int)(150 * scaleY), (int)(350 * scaleX), (int)(25 * scaleY));
+                    botonRegresar.setBounds((int)(250 * scaleX), (int)(150 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                    botonLobby.setBounds((int)(250 * scaleX), (int)(180 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                    isResizing = false;
+                }
+
+                @Override
+                public void componentMoved(ComponentEvent e) {}
+                @Override
+                public void componentShown(ComponentEvent e) {}
+                @Override
+                public void componentHidden(ComponentEvent e) {}
+            });
+
+            ventana2.setVisible(true);
+
+            botonRegresar.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    ventana2.dispose();
+                    crearVentanaIngreso(username);
+                }
+            });
+
+            botonLobby.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    ventana2.dispose();
+                    Lobby.showOrAskAndCreate(username);
+                }
+            });
+            
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(ventana2, "Error de entrada/salida: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            ventana2.dispose();
+        } catch (InterruptedException e) {
+            JOptionPane.showMessageDialog(ventana2, "El proceso fue interrumpido: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            Thread.currentThread().interrupt();
+            ventana2.dispose();
+        }
+    }
+
+        private static int parseInt(String json, String key) throws IllegalArgumentException {
+        String pattern = "\""+Pattern.quote(key)+"\"\\s*:\\s*(-?\\d+)";
+        Matcher m = Pattern.compile(pattern).matcher(json);
+        if (m.find()) {
+            return Integer.parseInt(m.group(1));
+        }
+        throw new IllegalArgumentException("Key not found or not an int: " + key + " in json: " + json);
+    }
+
+        public static void main(String[] args) {    
+        try {
+            crearVentanaIngreso("admin"); 
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    } 
+}

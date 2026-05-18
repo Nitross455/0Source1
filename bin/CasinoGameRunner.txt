@@ -1,0 +1,11 @@
+import java.util.Map;
+
+public interface CasinoGameRunner {
+    /**
+     * Ejecuta la lógica del juego en Python.
+     * @param params Mapa con los datos necesarios (dinero, apuesta, elección, etc.)
+     * @return La respuesta en formato JSON o String del script Python.
+     */
+    String play(Map<String, Object> params) throws Exception;
+}
+

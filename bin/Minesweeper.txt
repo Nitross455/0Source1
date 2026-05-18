@@ -1,0 +1,273 @@
+import javax.swing.JFrame;
+import javax.swing.JButton;
+import javax.swing.JTextField;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import java.awt.BorderLayout;
+import java.awt.GridLayout;
+import java.io.IOException;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.List;
+
+public class Minesweeper extends JFrame {
+
+    public static void crearVentanaIngreso() {
+        crearVentanaIngreso(null);
+    }
+
+    public static void crearVentanaIngreso(String username) {
+        JFrame ventana1 = new JFrame("Configurar Apuesta");
+        ventana1.setSize(800, 600);
+        ventana1.setDefaultCloseOperation(username == null ? JFrame.EXIT_ON_CLOSE : JFrame.DISPOSE_ON_CLOSE);
+        ventana1.setLocationRelativeTo(null);
+        ventana1.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.anchor = GridBagConstraints.CENTER;
+
+        JLabel lblSaldo = new JLabel(username != null ? "Saldo: $" + User_Login.obtenerSaldo(username) : "");
+        lblSaldo.setVisible(username != null);
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
+        panel.add(lblSaldo, gbc);
+
+        JLabel lbl1 = new JLabel("Minas (Máx 24):");
+        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 1;
+        panel.add(lbl1, gbc);
+        JTextField cajaMinas = new JTextField("3", 10);
+        gbc.gridx = 1; gbc.gridy = 1;
+        panel.add(cajaMinas, gbc);
+        
+        JLabel lbl2 = new JLabel("Apuesta ($):");
+        gbc.gridx = 0; gbc.gridy = 2;
+        panel.add(lbl2, gbc);
+        JTextField cajaApuesta = new JTextField("100", 10);
+        gbc.gridx = 1; gbc.gridy = 2;
+        panel.add(cajaApuesta, gbc);
+
+        JButton btn = new JButton("Iniciar Partida (5x5)");
+        gbc.gridx = 0; gbc.gridy = 3; gbc.gridwidth = 2;
+        panel.add(btn, gbc);
+
+        JButton btnLobby = new JButton("Volver al Lobby");
+        btnLobby.setVisible(username != null);
+        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 2;
+        panel.add(btnLobby, gbc);
+
+        ventana1.add(panel);
+
+        btn.addActionListener(e -> {
+            try {
+                int f = 5, c = 5;
+                int m = Integer.parseInt(cajaMinas.getText());
+                int a = Integer.parseInt(cajaApuesta.getText());
+                
+                if (m >= 25) {
+                    JOptionPane.showMessageDialog(ventana1, "Demasiadas minas. El máximo para un tablero de 5x5 es 24.");
+                } else if (m <= 0) {
+                    JOptionPane.showMessageDialog(ventana1, "Debes colocar al menos 1 mina.");
+                } else {
+                    ventana1.dispose();
+                    crearVentanaResultados(f, c, m, a, username);
+                }
+            } catch (Exception ex) { 
+                JOptionPane.showMessageDialog(ventana1, "Datos inválidos. Por favor ingresa números enteros."); 
+            }
+        });
+
+        btnLobby.addActionListener(e -> {
+            ventana1.dispose();
+            if (username != null) {
+                Lobby.showOrAskAndCreate(username);
+            }
+        });
+
+        ventana1.setVisible(true);
+    }
+
+    public static void crearVentanaResultados(int filas, int columnas, int minas, int apuesta, String username) { 
+        JFrame ventana2 = new JFrame("Minesweeper Casino - 5x5");
+        ventana2.setLayout(new BorderLayout());
+        ventana2.setSize(800, 600); 
+        ventana2.setDefaultCloseOperation(username == null ? JFrame.EXIT_ON_CLOSE : JFrame.DISPOSE_ON_CLOSE);
+        ventana2.setLocationRelativeTo(null);
+        ventana2.setExtendedState(JFrame.MAXIMIZED_BOTH); 
+
+        JPanel panelInfo = new JPanel(new GridBagLayout());
+        panelInfo.setBorder(BorderFactory.createTitledBorder("Información del Juego"));
+        GridBagConstraints gbcInfo = new GridBagConstraints();
+        gbcInfo.insets = new Insets(5, 5, 5, 5);
+
+        JLabel lblSaldo = new JLabel(username != null ? "Saldo: $" + User_Login.obtenerSaldo(username) : "");
+        lblSaldo.setFont(new Font("Arial", Font.BOLD, 14));
+
+        JLabel lblApuesta = new JLabel("Apuesta: $" + apuesta);
+        lblApuesta.setFont(new Font("Arial", Font.BOLD, 14));
+
+        JLabel lblMinas = new JLabel("Minas: " + minas);
+        lblMinas.setFont(new Font("Arial", Font.BOLD, 14));
+
+        JLabel lblTablero = new JLabel("Tablero: " + filas + "x" + columnas);
+        lblTablero.setFont(new Font("Arial", Font.BOLD, 14));
+
+        JLabel labelInfo = new JLabel("", SwingConstants.CENTER);
+        labelInfo.setFont(new Font("Monospaced", Font.BOLD, 16));
+
+        gbcInfo.gridx = 0; gbcInfo.gridy = 0; gbcInfo.anchor = GridBagConstraints.WEST;
+        panelInfo.add(lblSaldo, gbcInfo);
+
+        gbcInfo.gridx = 1; gbcInfo.gridy = 0;
+        panelInfo.add(lblApuesta, gbcInfo);
+
+        gbcInfo.gridx = 2; gbcInfo.gridy = 0;
+        panelInfo.add(lblMinas, gbcInfo);
+
+        gbcInfo.gridx = 3; gbcInfo.gridy = 0;
+        panelInfo.add(lblTablero, gbcInfo);
+
+        gbcInfo.gridx = 0; gbcInfo.gridy = 1; gbcInfo.gridwidth = 4; gbcInfo.anchor = GridBagConstraints.CENTER; gbcInfo.fill = GridBagConstraints.HORIZONTAL;
+        panelInfo.add(labelInfo, gbcInfo);
+
+        JPanel panelBotones = new JPanel();
+        
+        JButton btnRetirarse = new JButton("Retirarse y Cobrar");
+        btnRetirarse.setFont(new Font("Arial", Font.BOLD, 14));
+        btnRetirarse.setBackground(new Color(255, 204, 0)); 
+        btnRetirarse.setFocusPainted(false);
+        btnRetirarse.setEnabled(false); 
+
+        JPanel southPanel = new JPanel(new GridLayout(1, 1, 5, 5));
+        southPanel.add(btnRetirarse);
+
+        ventana2.add(panelInfo, BorderLayout.NORTH);
+        ventana2.add(panelBotones, BorderLayout.CENTER);
+        ventana2.add(southPanel, BorderLayout.SOUTH);
+
+        ventana2.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int width = ventana2.getWidth();
+                int height = ventana2.getHeight();
+                int baseFont = Math.max(12, Math.min(22, Math.min(width / 30, height / 25)));
+                lblSaldo.setFont(new Font("Arial", Font.BOLD, baseFont));
+                lblApuesta.setFont(new Font("Arial", Font.BOLD, baseFont));
+                lblMinas.setFont(new Font("Arial", Font.BOLD, baseFont));
+                lblTablero.setFont(new Font("Arial", Font.BOLD, baseFont));
+                labelInfo.setFont(new Font("Monospaced", Font.BOLD, baseFont + 2));
+                btnRetirarse.setFont(new Font("Arial", Font.BOLD, Math.max(10, baseFont - 2)));
+            }
+        });
+        
+        try {
+            PythonMinesweeperRunner runner = new PythonMinesweeperRunner();
+            ventana2.addWindowListener(new WindowAdapter() {
+                public void windowClosing(WindowEvent e) { runner.cerrarProceso(); }
+            });
+
+            btnRetirarse.addActionListener(e -> {
+                try {
+                    List<String> res = runner.enviarComando("CASHOUT");
+                    actualizarInterfaz(ventana2, panelBotones, labelInfo, btnRetirarse, runner, res, filas, columnas, username, apuesta, lblSaldo);
+                } catch (IOException ex) { ex.printStackTrace(); }
+            });
+
+            List<String> res = runner.enviarComando("INIT " + filas + " " + columnas + " " + minas + " " + apuesta);
+            actualizarInterfaz(ventana2, panelBotones, labelInfo, btnRetirarse, runner, res, filas, columnas, username, apuesta, lblSaldo);
+            ventana2.setVisible(true);
+        } catch (IOException e) { 
+            JOptionPane.showMessageDialog(null, "Error de Python: " + e.getMessage()); 
+        }
+    }
+
+    private static void actualizarInterfaz(JFrame v, JPanel p, JLabel lbl, JButton btnRetiro, PythonMinesweeperRunner rnr, List<String> res, int f, int c, String username, int apuesta, JLabel lblSaldo) {
+
+        String estado = res.get(0);
+        String mult = res.get(1);
+        String targetMult = res.get(2);
+        String premio = res.get(3);
+
+        lbl.setText(String.format("Mult actual: x%s | Target Mult: x%s | Acumulado: $%s", mult, targetMult, premio));
+        
+        if (username != null) {
+            lblSaldo.setText("Saldo: $" + User_Login.obtenerSaldo(username));
+        }
+        
+        p.removeAll();
+        p.setLayout(new GridLayout(f, c, 2, 2));
+
+        for (int i = 0; i < f; i++) {
+            String[] tokens = res.get(i + 4).split(" ");
+            for (int j = 0; j < c; j++) {
+                JButton btn = new JButton();
+                String val = tokens[j];
+                final int fi = i, cj = j;
+
+                if (val.equals("?")) {
+                    btn.addActionListener(e -> {
+                        try {
+                            actualizarInterfaz(v, p, lbl, btnRetiro, rnr, rnr.enviarComando("CLICK "+fi+" "+cj), f, c, username, apuesta, lblSaldo);
+                        } catch (IOException ex) { ex.printStackTrace(); }
+                    });
+                } else {
+                    btn.setEnabled(false);
+                    btn.setText(val.equals("M") ? "💣" : "✓");
+                    if (val.equals("M")) btn.setBackground(Color.RED);
+                }
+                p.add(btn);
+            }
+        }
+
+        if (!estado.equals("JUGANDO")) {
+            btnRetiro.setEnabled(false);
+            
+            if (username != null) {
+                int saldoActual = User_Login.obtenerSaldo(username);
+                try {
+                    int premioInt = (int) Double.parseDouble(premio);
+                    if (estado.equals("VICTORIA") || estado.equals("RETIRO")) {
+                        User_Login.actualizarSaldo(username, saldoActual + premioInt);
+                    } else if (estado.equals("DERROTA")) {
+                        User_Login.actualizarSaldo(username, saldoActual - apuesta);
+                    }
+                } catch (NumberFormatException e) {
+                    JOptionPane.showMessageDialog(v, "Error parsing premio: " + premio);
+                }
+            }
+            
+            if (estado.equals("VICTORIA")) {
+                lbl.setForeground(new Color(0, 120, 0));
+                JOptionPane.showMessageDialog(v, "¡Despejaste todo el tablero!\nPremio cobrado: $" + premio, "¡VICTORIA!", JOptionPane.INFORMATION_MESSAGE);
+
+                v.dispose();
+                crearVentanaIngreso(username);
+            } else if (estado.equals("DERROTA")) {
+                lbl.setText("PERDISTE TU APUESTA");
+                lbl.setForeground(Color.RED);
+                JOptionPane.showMessageDialog(v, "Bomba detectada. Perdiste tu dinero.", "DERROTA", JOptionPane.ERROR_MESSAGE);
+                // Regresar a configurar minas
+                v.dispose();
+                crearVentanaIngreso(username);
+            } else if (estado.equals("RETIRO")) {
+                lbl.setForeground(new Color(0, 100, 200));
+                JOptionPane.showMessageDialog(v, "Te has retirado a tiempo.\nPremio cobrado: $" + premio, "RETIRO EXITOSO", JOptionPane.INFORMATION_MESSAGE);
+                // Regresar a configurar minas
+                v.dispose();
+                crearVentanaIngreso(username);
+            }
+        } else {
+
+            btnRetiro.setEnabled(Double.parseDouble(mult) > 1.00);
+        }
+
+        v.revalidate();
+        v.repaint();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> crearVentanaIngreso());
+    }
+}

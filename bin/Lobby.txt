@@ -1,0 +1,209 @@
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
+
+public class Lobby {
+
+    public static void main(String[] args) {
+        String loggedUser = null;
+        try {
+            loggedUser = User_Login.mostrarInterfazBlocking();
+            if (loggedUser == null) {
+                System.out.println("No se inició sesión. Saliendo.");
+                return;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return;
+        }
+
+        final String user = loggedUser;
+        // Show the lobby on the EDT
+        SwingUtilities.invokeLater(() -> crearLobby(user));
+    }
+
+    public static void crearLobby(String username) {
+        JFrame ventanaLobby = new JFrame("Lobby - " + username);
+        ventanaLobby.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventanaLobby.setLayout(null);
+        ventanaLobby.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        JLabel lblWelcome = new JLabel("Bienvenido, " + username + " - Saldo: " + User_Login.obtenerSaldo(username));
+
+        lblWelcome.setBounds(20, 20, 380, 25);
+
+        javax.swing.JComboBox<String> cmbInv = new javax.swing.JComboBox<>(User_Login.getInventoryDisplay(username));
+        cmbInv.setBounds(20, 50, 380, 25);
+
+        cmbInv.setEnabled(true);
+        cmbInv.setEditable(false);
+        cmbInv.setMaximumRowCount(10);
+        cmbInv.setToolTipText("Tus power-ups (puedes desplegar para ver)");
+
+        JButton btnDice = new JButton("Dados");
+        JButton btnPenny = new JButton("Penny");
+        JButton btnSlot = new JButton("Tragamonedas");
+        JButton btnBlackjack = new JButton("Blackjack");
+        JButton btnGacha = new JButton("Gacha");
+        JButton btnChicken = new JButton("Chicken");
+        JButton btnMinesweeper = new JButton("Minesweeper");
+        JButton btnSalir = new JButton("Cerrar sesión");
+
+        ventanaLobby.add(lblWelcome);
+        ventanaLobby.add(btnDice);
+        ventanaLobby.add(btnPenny);
+        ventanaLobby.add(btnSlot);
+        ventanaLobby.add(btnBlackjack);
+        ventanaLobby.add(cmbInv);
+        ventanaLobby.add(btnGacha);
+        ventanaLobby.add(btnChicken);
+        ventanaLobby.add(btnMinesweeper);
+        ventanaLobby.add(btnSalir);
+
+
+        final int baseWidth = 420;
+        final int baseHeight = 320;
+        ventanaLobby.addComponentListener(new ComponentListener() {
+            private boolean isResizing = false;
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (isResizing) return;
+                isResizing = true;
+                int w = ventanaLobby.getWidth();
+                int h = ventanaLobby.getHeight();
+                double scaleX = (double) w / baseWidth;
+                double scaleY = (double) h / baseHeight;
+
+                lblWelcome.setBounds((int)(20 * scaleX), (int)(20 * scaleY), (int)(380 * scaleX), (int)(25 * scaleY));
+                btnDice.setBounds((int)(30 * scaleX), (int)(60 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnPenny.setBounds((int)(220 * scaleX), (int)(60 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnSlot.setBounds((int)(30 * scaleX), (int)(120 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnBlackjack.setBounds((int)(220 * scaleX), (int)(120 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnChicken.setBounds((int)(30 * scaleX), (int)(180 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnMinesweeper.setBounds((int)(220 * scaleX), (int)(180 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnGacha.setBounds((int)(30 * scaleX), (int)(240 * scaleY), (int)(160 * scaleX), (int)(40 * scaleY));
+                btnSalir.setBounds((int)(220 * scaleX), (int)(240 * scaleY), (int)(160 * scaleX), (int)(30 * scaleY));
+                isResizing = false;
+            }
+
+            @Override
+            public void componentMoved(ComponentEvent e) {}
+            @Override
+            public void componentShown(ComponentEvent e) {}
+            @Override
+            public void componentHidden(ComponentEvent e) {}
+        });
+
+        btnDice.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.setVisible(false);
+                try {
+                    Dice.crearVentanaIngreso(username);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        });
+
+        btnPenny.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.setVisible(false);
+                try {
+                    Penny.crearVentanaIngreso(username);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        });
+
+        btnSlot.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.setVisible(false);
+                try {
+                    Slot.crearVentanaSlot(username);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        });
+
+        btnGacha.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+
+                ventanaLobby.dispose();
+                try {
+                    new Gacha(username).crearVentana();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+                crearLobby(username);
+            }
+        });
+
+        btnBlackjack.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.setVisible(false);
+                try {
+                    BlackJack.crearVentanaBlackjack(username);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        });
+
+        btnChicken.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.setVisible(false);
+                try {
+                    Chicken.crearVentanaChicken(username);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        });
+
+        btnMinesweeper.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.setVisible(false);
+                try {
+                    Minesweeper.crearVentanaIngreso(username);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        });
+
+        btnSalir.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaLobby.dispose();
+                System.exit(0);
+            }
+        });
+
+        ventanaLobby.setVisible(true);
+    }
+
+    public static void showOrAskAndCreate(String username) {
+        if (username == null || username.isEmpty()) {
+            String loggedUser = User_Login.mostrarInterfazBlocking();
+            if (loggedUser == null) return; // cancelled
+            SwingUtilities.invokeLater(() -> crearLobby(loggedUser));
+        } else {
+            SwingUtilities.invokeLater(() -> crearLobby(username));
+        }
+    }
+}

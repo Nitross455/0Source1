@@ -1,0 +1,47 @@
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+public abstract class AbstractPythonRunner {
+    
+    protected final String[] pythonCandidates = {"python3", "python"};
+
+    protected String executeOneShot(String scriptPath, List<String> args) throws IOException, InterruptedException {
+        IOException lastIoEx = null;
+
+        for (String pythonCmd : pythonCandidates) {
+            List<String> command = new ArrayList<>();
+            command.add(pythonCmd);
+            command.add(scriptPath);
+            command.addAll(args);
+
+            ProcessBuilder pb = new ProcessBuilder(command);
+            pb.redirectErrorStream(true);
+
+            try {
+                Process process = pb.start();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    StringBuilder out = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        out.append(line);
+                    }
+                    
+                    int exitCode = process.waitFor();
+                    if (exitCode != 0) {
+                        throw new IOException("El script de Python falló con código " + exitCode + ". Salida: " + out.toString());
+                    }
+                    return out.toString().trim();
+                }
+            } catch (IOException e) {
+                lastIoEx = e;
+            }
+        }
+        
+        throw new IOException("No se pudo iniciar el intérprete de Python. Último error: " + 
+                (lastIoEx != null ? lastIoEx.getMessage() : "Desconocido"), lastIoEx);
+    }
+}

@@ -1,0 +1,381 @@
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JFrame;
+import javax.swing.JButton;
+import javax.swing.JTextField;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JComboBox;
+import java.awt.Font;
+import java.awt.Color;
+import java.awt.event.ActionListener;
+import java.awt.event.ActionEvent;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
+import java.io.IOException;
+
+public class Chicken extends JFrame {
+    private int money = 0;
+    private double currentMult = 1.0;
+    private String hardness = "easy";
+    private int betVal = 10;
+    private String path = "🐔";
+    private boolean roundActive = false;
+    private final PythonChickenRunner runner = new PythonChickenRunner();
+    private final String username;
+    private javax.swing.JLabel lblPowerups;
+    private int lastMoneyBeforeAction = 0;
+
+    public Chicken(String username) {
+        String[] powerupText = username != null ? User_Login.getInventoryDisplayForGame(username, "chicken") : new String[0];
+        lblPowerups = new javax.swing.JLabel(powerupText.length > 0 ? String.join(" | ", powerupText) : "Sin power-ups para este juego");
+        lblPowerups.setFont(new Font("Arial", Font.BOLD, 12));
+        lblPowerups.setForeground(Color.WHITE);
+        lblPowerups.setVisible(username != null);
+        this.username = username;
+        if (username != null) {
+            this.money = User_Login.obtenerSaldo(username);
+            if (this.money < 0) {
+                this.money = 0;
+            }
+        }
+    }
+
+    public static void crearVentanaChicken(String username) {
+        new Chicken(username).crearVentanaJuego();
+    }
+
+    public static void main(String[] args) {
+        new Chicken(null).crearVentanaJuego();
+    }
+
+    private void crearVentanaJuego() {
+        JFrame ventana = new JFrame("Chicken Game");
+        ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana.setLayout(null);
+        ventana.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        // Etiquetas
+        JLabel lbl1 = new JLabel("Saldo:");
+        JLabel lblMoney = new JLabel("$0");
+        lblMoney.setText("$" + money);
+
+        JLabel lbl2 = new JLabel("Apuesta:");
+        JTextField cajaBet = new JTextField("10");
+
+        if (username != null) {
+            String inv = User_Login.getInventoryString(username);
+            if (inv != null && !inv.isEmpty()) {
+                String[] items = inv.split(";");
+                int bestBet = 0;
+                for (String it : items) {
+                    it = it.trim();
+                    if (it.isEmpty()) continue;
+                    String[] kv = it.split(":", 2);
+                    if (kv.length != 2) continue;
+                    String key = kv[0];
+                    if (key.startsWith("free_chicken_")) {
+                        try {
+                            int bet = Integer.parseInt(key.substring("free_chicken_".length()));
+                            if (bet > bestBet) bestBet = bet;
+                        } catch (NumberFormatException ex) {
+                            // ignore
+                        }
+                    }
+                }
+                if (bestBet > 0) {
+                    cajaBet.setText(String.valueOf(bestBet));
+                    cajaBet.setEditable(false);
+                }
+            }
+        }
+
+        JLabel lbl3 = new JLabel("Dificultad:");
+        String[] dificultades = {"easy", "medium", "hard", "insane"};
+        JComboBox<String> comboHardness = new JComboBox<>(dificultades);
+
+        JLabel lbl4 = new JLabel("Multiplicador:");
+        JLabel lblMult = new JLabel("1.00");
+
+        JLabel lblChicken = new JLabel("🐔");
+        lblChicken.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 32));
+
+        JLabel lblPath = new JLabel("<html>🐔</html>");
+        lblPath.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 18));
+
+        JLabel lblNext = new JLabel("Siguientes multiplicadores: -");
+        lblNext.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 16));
+
+        JLabel lblMessage = new JLabel("Presiona 'Iniciar Juego' para comenzar");
+
+        // Botones
+        JButton botonCross = new JButton("Cross");
+        JButton botonChickenedOut = new JButton("Chickened Out");
+        JButton botonIniciar = new JButton("Iniciar Juego");
+        JButton botonLobby = new JButton("Volver al Lobby");
+
+        ventana.add(lbl1);
+        ventana.add(lblMoney);
+        ventana.add(lblPowerups);
+        ventana.add(lbl2);
+        ventana.add(cajaBet);
+        ventana.add(lbl3);
+        ventana.add(comboHardness);
+        ventana.add(lbl4);
+        ventana.add(lblMult);
+        ventana.add(lblChicken);
+        ventana.add(lblPath);
+        ventana.add(lblNext);
+        ventana.add(lblMessage);
+        ventana.add(botonCross);
+        ventana.add(botonChickenedOut);
+        ventana.add(botonIniciar);
+        ventana.add(botonLobby);
+
+        botonCross.setEnabled(false);
+        botonChickenedOut.setEnabled(false);
+
+        ventana.addComponentListener(new ComponentListener() {
+            private int baseWidth = 500;
+            private int baseHeight = 420;
+            private boolean isResizing = false;
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (isResizing) return;
+                isResizing = true;
+                int w = ventana.getWidth();
+                int h = ventana.getHeight();
+                double scaleX = (double) w / baseWidth;
+                double scaleY = (double) h / baseHeight;
+
+                lbl1.setBounds((int)(30 * scaleX), (int)(30 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                lblMoney.setBounds((int)(110 * scaleX), (int)(30 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lbl2.setBounds((int)(30 * scaleX), (int)(70 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                cajaBet.setBounds((int)(110 * scaleX), (int)(70 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lbl3.setBounds((int)(30 * scaleX), (int)(110 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                comboHardness.setBounds((int)(110 * scaleX), (int)(110 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lbl4.setBounds((int)(30 * scaleX), (int)(150 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                lblMult.setBounds((int)(110 * scaleX), (int)(150 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lblChicken.setBounds((int)(30 * scaleX), (int)(190 * scaleY), (int)(300 * scaleX), (int)(40 * scaleY));
+                lblPath.setBounds((int)(30 * scaleX), (int)(230 * scaleY), (int)(420 * scaleX), (int)(80 * scaleY));
+                lblNext.setBounds((int)(30 * scaleX), (int)(320 * scaleY), (int)(420 * scaleX), (int)(25 * scaleY));
+                lblMessage.setBounds((int)(30 * scaleX), (int)(300 * scaleY), (int)(420 * scaleX), (int)(25 * scaleY));
+                botonCross.setBounds((int)(30 * scaleX), (int)(330 * scaleY), (int)(100 * scaleX), (int)(35 * scaleY));
+                botonChickenedOut.setBounds((int)(140 * scaleX), (int)(340 * scaleY), (int)(120 * scaleX), (int)(35 * scaleY));
+                botonIniciar.setBounds((int)(270 * scaleX), (int)(330 * scaleY), (int)(170 * scaleX), (int)(35 * scaleY));
+                botonLobby.setBounds((int)(270 * scaleX), (int)(370 * scaleY), (int)(170 * scaleX), (int)(35 * scaleY));
+                lblPowerups.setBounds((int)(280 * scaleX), (int)(30 * scaleY), (int)(260 * scaleX), (int)(25 * scaleY));
+                isResizing = false;
+            }
+
+            @Override
+            public void componentMoved(ComponentEvent e) {}
+            @Override
+            public void componentShown(ComponentEvent e) {}
+            @Override
+            public void componentHidden(ComponentEvent e) {}
+        });
+
+        botonIniciar.addActionListener(e -> iniciarRonda(ventana, lblMoney, lblMult, lblPath, lblNext, lblMessage, botonCross, botonChickenedOut, cajaBet, comboHardness, botonIniciar));
+        botonCross.addActionListener(e -> ejecutarAccion("cross", lblMoney, lblMult, lblPath, lblNext, lblMessage, botonCross, botonChickenedOut, comboHardness, cajaBet, botonIniciar));
+        botonChickenedOut.addActionListener(e -> ejecutarAccion("chickened_out", lblMoney, lblMult, lblPath, lblNext, lblMessage, botonCross, botonChickenedOut, comboHardness, cajaBet, botonIniciar));
+        botonLobby.addActionListener(e -> {
+            ventana.dispose();
+            Lobby.showOrAskAndCreate(username);
+        });
+
+        ventana.setVisible(true);
+    }
+
+    private void iniciarRonda(JFrame ventana, JLabel lblMoney, JLabel lblMult, JLabel lblPath, JLabel lblNext, JLabel lblMessage, JButton botonCross, JButton botonChickenedOut, JTextField cajaBet, JComboBox<String> comboHardness, JButton botonIniciar) {
+        try {
+            betVal = Integer.parseInt(cajaBet.getText().trim());
+            hardness = (String) comboHardness.getSelectedItem();
+
+            if (betVal <= 0) {
+                throw new NumberFormatException();
+            }
+
+            boolean usedFree = false;
+            if (username != null) {
+                String key = "free_chicken_" + betVal;
+                int cnt = User_Login.getPowerupCount(username, key);
+                if (cnt > 0) {
+
+                    User_Login.consumePowerup(username, key, 1);
+                    usedFree = true;
+
+                    String[] newPowerups = User_Login.getInventoryDisplayForGame(username, "chicken");
+                    lblPowerups.setText(newPowerups.length > 0 ? String.join(" | ", newPowerups) : "Sin power-ups para este juego");
+                } else {
+
+                    if (money <= 0 || betVal > money) {
+                        throw new NumberFormatException();
+                    }
+                    money -= betVal;
+                    User_Login.actualizarSaldo(username, money);
+                }
+            } else {
+
+                if (money <= 0 || betVal <= 0 || betVal > money) {
+                    throw new NumberFormatException();
+                }
+                money -= betVal;
+            }
+
+            currentMult = 1.0;
+            path = "🐔";
+            roundActive = true;
+
+            lblMoney.setText("$" + money);
+            lblMult.setText("1.00");
+            lblPath.setText("<html>" + path + "</html>");
+            lblNext.setText(getNextMultipliersText(currentMult, getPassReward(hardness)));
+            lblMessage.setText("Ronda iniciada. Cruza o chickened out." + (usedFree ? " (Usando power-up free play)" : ""));
+            botonCross.setEnabled(true);
+            botonChickenedOut.setEnabled(true);
+            cajaBet.setEditable(false);
+            comboHardness.setEnabled(false);
+            botonIniciar.setText("Nueva ronda");
+            botonIniciar.setEnabled(false);
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(ventana, "Ingrese valores válidos y asegúrese de que la apuesta no sea mayor al saldo.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ejecutarAccion(String election, JLabel lblMoney, JLabel lblMult, JLabel lblPath, JLabel lblNext, JLabel lblMessage, JButton botonCross, JButton botonChickenedOut, JComboBox<String> comboHardness, JTextField cajaBet, JButton botonIniciar) {
+        if (!roundActive) {
+            lblMessage.setText("Inicie una ronda antes de elegir acción.");
+            return;
+        }
+
+        try {
+            lastMoneyBeforeAction = money;
+            String output = runner.runChickenScript(money, betVal, hardness, election, currentMult, path);
+
+            money = parseInt(output, "Money");
+            if (username != null) {
+                User_Login.actualizarSaldo(username, money);
+            }
+            int loose = parseInt(output, "Loose");
+            currentMult = parseDouble(output, "Current_Mult");
+            double passReward = parseDouble(output, "Pass_Reward");
+            path = parseString(output, "Path");
+
+            lblMoney.setText("$" + money);
+            lblMult.setText(String.format("%.2f", currentMult));
+            lblPath.setText("<html>" + path.replace("\n", "<br>") + "</html>");
+            lblNext.setText(getNextMultipliersText(currentMult, passReward));
+
+            if (loose == 1) {
+                lblMessage.setText("¡Perdiste! La apuesta quedó en el camino.");
+                roundActive = false;
+                botonCross.setEnabled(false);
+                botonChickenedOut.setEnabled(false);
+                if (username != null) {
+                    String key = "free_chicken_" + betVal;
+                    if (User_Login.getPowerupCount(username, key) > 0) {
+                        cajaBet.setEditable(false);
+                    } else {
+                        cajaBet.setEditable(true);
+                    }
+                } else {
+                    cajaBet.setEditable(true);
+                }
+                comboHardness.setEnabled(true);
+                botonIniciar.setEnabled(true);
+            } else if ("chickened_out".equals(election)) {
+                lblMessage.setText("Cobrando apuesta. Ronda terminada.");
+                roundActive = false;
+                botonCross.setEnabled(false);
+                botonChickenedOut.setEnabled(false);
+
+
+                if (username != null && money > lastMoneyBeforeAction) {
+                    int gain = money - lastMoneyBeforeAction;
+                    String keyX2 = "chicken_x2_next_win";
+                    if (User_Login.getPowerupCount(username, keyX2) > 0) {
+                        int newSaldo = money + gain;
+                        User_Login.actualizarSaldo(username, newSaldo);
+                        User_Login.consumePowerup(username, keyX2, 1);
+                        money = newSaldo;
+                        lblMoney.setText("$" + money);
+                        lblMessage.setText(lblMessage.getText() + " | Power-up applied: +$" + gain);
+                        // Refresh powerups label
+                        String[] newPowerups = User_Login.getInventoryDisplayForGame(username, "chicken");
+                        lblPowerups.setText(newPowerups.length > 0 ? String.join(" | ", newPowerups) : "Sin power-ups para este juego");
+                    }
+                }
+
+                if (username != null) {
+                    String key = "free_chicken_" + betVal;
+                    if (User_Login.getPowerupCount(username, key) > 0) {
+                        cajaBet.setEditable(false);
+                    } else {
+                        cajaBet.setEditable(true);
+                    }
+                } else {
+                    cajaBet.setEditable(true);
+                }
+                comboHardness.setEnabled(true);
+                botonIniciar.setEnabled(true);
+            } else {
+                lblMessage.setText("Cruzas la carretera. Puedes seguir cruzando o chickened out.");
+            }
+
+            if (money <= 0) {
+                lblMessage.setText("Te quedaste sin dinero. Juego terminado.");
+                botonCross.setEnabled(false);
+                botonChickenedOut.setEnabled(false);
+                roundActive = false;
+                botonIniciar.setEnabled(false);
+            }
+
+        } catch (IOException | InterruptedException ex) {
+            JOptionPane.showMessageDialog(null, "Error al ejecutar el script: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static int parseInt(String json, String key) throws IllegalArgumentException {
+        String pattern = "\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+)";
+        Matcher m = Pattern.compile(pattern).matcher(json);
+        if (m.find()) {
+            return Integer.parseInt(m.group(1));
+        }
+        throw new IllegalArgumentException("Key not found or not an int: " + key + " in json: " + json);
+    }
+
+    private static double parseDouble(String json, String key) throws IllegalArgumentException {
+        String pattern = "\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+\\.?\\d*)";
+        Matcher m = Pattern.compile(pattern).matcher(json);
+        if (m.find()) {
+            return Double.parseDouble(m.group(1));
+        }
+        throw new IllegalArgumentException("Key not found or not a double: " + key + " in json: " + json);
+    }
+
+    private static String parseString(String json, String key) {
+        String pattern = "\"" + Pattern.quote(key) + "\"\\s*:\\s*\"(.*?)\"";
+        Matcher m = Pattern.compile(pattern).matcher(json);
+        if (m.find()) {
+            return m.group(1).replaceAll("\\\\n", "\\n");
+        }
+        return "";
+    }
+    private static double getPassReward(String hardness) {
+        return switch (hardness) {
+            case "easy" -> 1.17;
+            case "medium" -> 1.28;
+            case "hard" -> 1.49;
+            case "insane" -> 1.99;
+            default -> 1.17;
+        };
+    }
+
+    private static String getNextMultipliersText(double currentMult, double passReward) {
+        double next1 = currentMult * passReward;
+        double next2 = next1 * passReward;
+        return String.format("Siguientes multiplicadores: x%.2f, x%.2f", next1, next2);
+    }}

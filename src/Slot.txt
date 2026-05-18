@@ -1,0 +1,255 @@
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.JFrame;
+import javax.swing.JButton;
+import javax.swing.JTextField;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import java.awt.event.ActionListener;
+import java.awt.event.ActionEvent;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
+import java.io.IOException;
+import javax.swing.SwingUtilities;
+
+public class Slot extends JFrame{
+    public static void crearVentanaSlot(String username) {
+        crearVentanaSlot(username, User_Login.obtenerSaldo(username));
+    }
+
+    public static void crearVentanaSlot(String username, int initialMoney) {
+        JFrame ventanaSlot = new JFrame("Máquina Tragamonedas");
+        ventanaSlot.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventanaSlot.setLayout(null);
+        ventanaSlot.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        JLabel lbl1 = new JLabel("Saldo:");
+        JLabel lblSaldoValue = new JLabel(String.valueOf(initialMoney));
+        javax.swing.JComboBox<String> lblPowerups = new javax.swing.JComboBox<>(User_Login.getInventoryDisplay(username));
+        lblPowerups.setToolTipText("Tus power-ups (desplegar para ver)");
+        
+        JLabel lbl2 = new JLabel("Apuesta:");
+        JTextField caja2 = new JTextField();
+
+        JButton botonJugar = new JButton("Jugar");
+        JButton botonAlLobby = new JButton("Volver al Lobby");
+
+        ventanaSlot.add(lbl1); 
+        ventanaSlot.add(lblSaldoValue);
+        ventanaSlot.add(lblPowerups);
+        ventanaSlot.add(lbl2); 
+        ventanaSlot.add(caja2);
+        ventanaSlot.add(botonJugar);
+        ventanaSlot.add(botonAlLobby);
+
+        final int baseWidth = 400;
+        final int baseHeight = 300;
+        ventanaSlot.addComponentListener(new ComponentListener() {
+            private boolean isResizing = false;
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (isResizing) return;
+                isResizing = true;
+                int w = ventanaSlot.getWidth();
+                int h = ventanaSlot.getHeight();
+                double scaleX = (double) w / baseWidth;
+                double scaleY = (double) h / baseHeight;
+
+                lbl1.setBounds((int)(30 * scaleX), (int)(30 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                lblSaldoValue.setBounds((int)(110 * scaleX), (int)(30 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lbl2.setBounds((int)(30 * scaleX), (int)(70 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                caja2.setBounds((int)(110 * scaleX), (int)(70 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                botonJugar.setBounds((int)(80 * scaleX), (int)(120 * scaleY), (int)(180 * scaleX), (int)(35 * scaleY));
+                botonAlLobby.setBounds((int)(80 * scaleX), (int)(165 * scaleY), (int)(180 * scaleX), (int)(35 * scaleY));
+                lblPowerups.setBounds((int)(280 * scaleX), (int)(30 * scaleY), (int)(280 * scaleX), (int)(25 * scaleY));
+                isResizing = false;
+            }
+
+            @Override
+            public void componentMoved(ComponentEvent e) {}
+            @Override
+            public void componentShown(ComponentEvent e) {}
+            @Override
+            public void componentHidden(ComponentEvent e) {}
+        });
+
+        botonJugar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                try {
+                    int money = initialMoney;
+                    int bet = Integer.parseInt(caja2.getText().trim());
+
+                    if (money <= 0 || bet <= 0) {
+                        throw new NumberFormatException();
+                    }
+                    if (bet > money) {
+                        JOptionPane.showMessageDialog(ventanaSlot, "La apuesta no puede ser mayor que el saldo.", "Error", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+
+                    ventanaSlot.dispose();
+                    crearVentanaResultados(username, money, bet);
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(ventanaSlot, "Ingrese valores válidos para saldo y apuesta.", "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+
+        botonAlLobby.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventanaSlot.dispose();
+                Lobby.showOrAskAndCreate(username);
+            }
+        });
+
+        ventanaSlot.setVisible(true);
+    }
+    public static void crearVentanaResultados(String username, int money, int bet) {
+        JFrame ventanaResultados = new JFrame("Resultados");
+        ventanaResultados.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventanaResultados.setLayout(null);
+        ventanaResultados.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        PythonSlotsRunner runner = new PythonSlotsRunner();
+
+        try {
+            String output = runner.runSlotsScript(money, bet);
+
+            int moneyOut = parseInt(output, "Money");
+            int wins = parseInt(output, "Wins");
+            int multiplier = parseInt(output, "Multiplier");
+            String row1 = parseRow(output, "Row_1");
+            String row2 = parseRow(output, "Row_2");
+            String row3 = parseRow(output, "Row_3");
+
+            int startingMoney = money;
+            int newMoney = moneyOut;
+            if (username != null) {
+                String keyX2 = "slot_x2_next_win";
+                if (moneyOut > startingMoney && User_Login.getPowerupCount(username, keyX2) > 0) {
+                    int gain = moneyOut - startingMoney;
+                    newMoney += gain;
+                    User_Login.consumePowerup(username, keyX2, 1);
+                    if (username != null) Game_View.showGamePowerupText(username, "slot");
+                }
+                String freeKey = "free_slot_" + bet;
+                if (User_Login.getPowerupCount(username, freeKey) > 0) {
+                    newMoney += bet; // refund
+                    User_Login.consumePowerup(username, freeKey, 1);
+                    if (username != null) Game_View.showGamePowerupText(username, "slot");
+                }
+                User_Login.actualizarSaldo(username, newMoney);
+            }
+            money = newMoney;
+
+            JLabel lblMoney = new JLabel("Saldo final: " + money);
+            JLabel lblBet = new JLabel("Apuesta: " + bet);
+            JLabel lblWins = new JLabel("Ganadas: " + wins);
+            JLabel lblMultiplier = new JLabel("Multiplicador total: " + multiplier);
+            JLabel lblRow1 = new JLabel("Fila 1: " + row1);
+            JLabel lblRow2 = new JLabel("Fila 2: " + row2);
+            JLabel lblRow3 = new JLabel("Fila 3: " + row3);
+            JLabel lblResult = new JLabel(multiplier > 0 ? "¡Ganaste! Ganancia: " + (bet * multiplier) : "Perdiste. Mejor suerte la próxima.");
+
+            JButton botonRegresar = new JButton("Regresar");
+            JButton botonAlLobby = new JButton("Volver al Lobby");
+
+            ventanaResultados.add(lblMoney);
+            ventanaResultados.add(lblBet);
+            ventanaResultados.add(lblWins);
+            ventanaResultados.add(lblMultiplier);
+            ventanaResultados.add(lblRow1);
+            ventanaResultados.add(lblRow2);
+            ventanaResultados.add(lblRow3);
+            ventanaResultados.add(lblResult);
+            ventanaResultados.add(botonRegresar);
+            ventanaResultados.add(botonAlLobby);
+
+            final int baseWidth = 420;
+            final int baseHeight = 350;
+            ventanaResultados.addComponentListener(new ComponentListener() {
+                private boolean isResizing = false;
+
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    if (isResizing) return;
+                    isResizing = true;
+                    int w = ventanaResultados.getWidth();
+                    int h = ventanaResultados.getHeight();
+                    double scaleX = (double) w / baseWidth;
+                    double scaleY = (double) h / baseHeight;
+
+                    lblMoney.setBounds((int)(30 * scaleX), (int)(20 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblBet.setBounds((int)(30 * scaleX), (int)(50 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblWins.setBounds((int)(30 * scaleX), (int)(80 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblMultiplier.setBounds((int)(30 * scaleX), (int)(110 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblRow1.setBounds((int)(30 * scaleX), (int)(140 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblRow2.setBounds((int)(30 * scaleX), (int)(170 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblRow3.setBounds((int)(30 * scaleX), (int)(200 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    lblResult.setBounds((int)(30 * scaleX), (int)(230 * scaleY), (int)(360 * scaleX), (int)(25 * scaleY));
+                    botonAlLobby.setBounds((int)(30 * scaleX), (int)(260 * scaleY), (int)(150 * scaleX), (int)(35 * scaleY));
+                    botonRegresar.setBounds((int)(200 * scaleX), (int)(260 * scaleY), (int)(180 * scaleX), (int)(35 * scaleY));
+                    isResizing = false;
+                }
+
+                @Override
+                public void componentMoved(ComponentEvent e) {}
+                @Override
+                public void componentShown(ComponentEvent e) {}
+                @Override
+                public void componentHidden(ComponentEvent e) {}
+            });
+
+            botonRegresar.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    ventanaResultados.dispose();
+                    crearVentanaSlot(username);
+                }
+            });
+
+            botonAlLobby.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    ventanaResultados.dispose();
+                    Lobby.showOrAskAndCreate(username);
+                }
+            });
+
+            ventanaResultados.setVisible(true);
+        } catch (IOException | InterruptedException ex) {
+            JOptionPane.showMessageDialog(ventanaResultados, "Error al ejecutar el script de Python: " + ex.getMessage());
+            ventanaResultados.dispose();
+        }
+    }
+    public static int parseInt(String input, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+)");
+        Matcher matcher = pattern.matcher(input);
+        if (matcher.find()) {
+            return Integer.parseInt(matcher.group(1));
+        }
+        throw new IllegalArgumentException("No se encontró el valor de " + key + " en la salida.");
+    }
+
+    public static String parseRow(String input, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\\[(.*?)\\]");
+        Matcher matcher = pattern.matcher(input);
+        if (matcher.find()) {
+            String content = matcher.group(1);
+            String[] items = content.split(",");
+            for (int i = 0; i < items.length; i++) {
+                items[i] = items[i].trim().replaceAll("^\"|\"$", "");
+            }
+            return String.join(" ", items);
+        }
+        throw new IllegalArgumentException("No se encontró el valor de " + key + " en la salida.");
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> crearVentanaSlot("admin")); // Use admin for testing
+    }
+
+}

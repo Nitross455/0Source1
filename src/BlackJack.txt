@@ -1,0 +1,425 @@
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.ComponentEvent;
+import java.awt.event.ComponentListener;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class BlackJack {
+    private JFrame ventana;
+    private JLabel lblSaldo;
+    private JTextField cajaBet;
+    private JLabel lblPlayer;
+    private JLabel lblDealer;
+    private JLabel lblTotals;
+    private JLabel lblMessage;
+    private JButton botonStart;
+    private javax.swing.JComboBox<String> lblPowerups;
+    private JButton botonHit;
+    private JButton botonStay;
+    private JButton botonDouble;
+    private JButton botonNuevo;
+    private String currentSessionId;
+    private String currentStateJson;
+    private String username;
+    private int currentSaldo;
+    private int currentBet = 0;
+    private final PythonBlackJackRunner runner = new PythonBlackJackRunner();
+    private int lastMoneyBeforeAction = 0;
+
+    public BlackJack(String user) {
+        this.username = user;
+        this.currentSaldo = User_Login.obtenerSaldo(user);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> crearVentanaBlackjack("admin"));
+    }
+
+    public static void crearVentanaBlackjack() {
+        crearVentanaBlackjack("admin");
+    }
+
+    public static void crearVentanaBlackjack(String user) {
+        new BlackJack(user).crearVentana();
+    }
+
+    private void crearVentana() {
+        ventana = new JFrame("Blackjack");
+        ventana.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        ventana.setLayout(null);
+        ventana.setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        JLabel lbl1 = new JLabel("Saldo:");
+        lblSaldo = new JLabel(String.valueOf(currentSaldo));
+
+        lblPowerups = new javax.swing.JComboBox<>(User_Login.getInventoryDisplay(username));
+        lblPowerups.setToolTipText("Tus power-ups (desplegar para ver)");
+
+        JLabel lbl2 = new JLabel("Apuesta:");
+        cajaBet = new JTextField("10");
+
+        if (username != null) {
+            String inv = User_Login.getInventoryString(username);
+            if (inv != null && !inv.isBlank()) {
+                int bestBet = 0;
+                for (String item : inv.split(";")) {
+                    String[] kv = item.split(":", 2);
+                    if (kv.length != 2 || kv[0] == null || !kv[0].startsWith("free_blackjack_")) continue;
+                    try {
+                        int bet = Integer.parseInt(kv[0].substring("free_blackjack_".length()));
+                        if (bet > bestBet) bestBet = bet;
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                if (bestBet > 0) {
+                    cajaBet.setText(String.valueOf(bestBet));
+                    cajaBet.setEditable(false);
+                }
+            }
+        }
+
+        botonStart = new JButton("Iniciar ronda");
+        botonHit = new JButton("Hit");
+        botonStay = new JButton("Stay");
+        botonDouble = new JButton("Double");
+        botonNuevo = new JButton("Nueva ronda");
+
+        JButton botonAlLobby = new JButton("Volver al Lobby");
+
+        lblPlayer = new JLabel("Jugador: -");
+        lblDealer = new JLabel("Dealer: -");
+        lblTotals = new JLabel("Totales: -");
+        lblMessage = new JLabel("Mensaje: -");
+
+        ventana.add(lbl1);
+        ventana.add(lblSaldo);
+        ventana.add(lblPowerups);
+        ventana.add(lbl2);
+        ventana.add(cajaBet);
+        ventana.add(botonStart);
+        ventana.add(botonHit);
+        ventana.add(botonStay);
+        ventana.add(botonDouble);
+        ventana.add(botonNuevo);
+        ventana.add(lblPlayer);
+        ventana.add(lblDealer);
+        ventana.add(lblTotals);
+        ventana.add(lblMessage);
+        ventana.add(botonAlLobby);
+
+        botonHit.setEnabled(false);
+        botonStay.setEnabled(false);
+        botonDouble.setEnabled(false);
+        botonNuevo.setEnabled(false);
+        botonAlLobby.setEnabled(true);
+
+        final int baseWidth = 520;
+        final int baseHeight = 390;
+        ventana.addComponentListener(new ComponentListener() {
+            private boolean isResizing = false;
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (isResizing) return;
+                isResizing = true;
+                int w = ventana.getWidth();
+                int h = ventana.getHeight();
+                double scaleX = (double) w / baseWidth;
+                double scaleY = (double) h / baseHeight;
+
+                lbl1.setBounds((int)(30 * scaleX), (int)(30 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                lblSaldo.setBounds((int)(110 * scaleX), (int)(30 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                lblPowerups.setBounds((int)(280 * scaleX), (int)(30 * scaleY), (int)(260 * scaleX), (int)(25 * scaleY));
+                lbl2.setBounds((int)(30 * scaleX), (int)(70 * scaleY), (int)(80 * scaleX), (int)(25 * scaleY));
+                cajaBet.setBounds((int)(110 * scaleX), (int)(70 * scaleY), (int)(150 * scaleX), (int)(25 * scaleY));
+                botonStart.setBounds((int)(300 * scaleX), (int)(30 * scaleY), (int)(170 * scaleX), (int)(30 * scaleY));
+                botonHit.setBounds((int)(30 * scaleX), (int)(120 * scaleY), (int)(100 * scaleX), (int)(35 * scaleY));
+                botonStay.setBounds((int)(140 * scaleX), (int)(120 * scaleY), (int)(100 * scaleX), (int)(35 * scaleY));
+                botonDouble.setBounds((int)(250 * scaleX), (int)(120 * scaleY), (int)(100 * scaleX), (int)(35 * scaleY));
+                botonNuevo.setBounds((int)(360 * scaleX), (int)(120 * scaleY), (int)(110 * scaleX), (int)(35 * scaleY));
+                botonAlLobby.setBounds((int)(30 * scaleX), (int)(330 * scaleY), (int)(440 * scaleX), (int)(25 * scaleY));
+                lblPlayer.setBounds((int)(30 * scaleX), (int)(200 * scaleY), (int)(440 * scaleX), (int)(25 * scaleY));
+                lblDealer.setBounds((int)(30 * scaleX), (int)(230 * scaleY), (int)(440 * scaleX), (int)(25 * scaleY));
+                lblTotals.setBounds((int)(30 * scaleX), (int)(260 * scaleY), (int)(440 * scaleX), (int)(25 * scaleY));
+                lblMessage.setBounds((int)(30 * scaleX), (int)(290 * scaleY), (int)(440 * scaleX), (int)(25 * scaleY));
+                isResizing = false;
+            }
+
+            @Override
+            public void componentMoved(ComponentEvent e) {}
+            @Override
+            public void componentShown(ComponentEvent e) {}
+            @Override
+            public void componentHidden(ComponentEvent e) {}
+        });
+
+        botonStart.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                iniciarRonda();
+                botonAlLobby.setEnabled(false);
+            }
+        });
+
+        botonHit.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ejecutarAccion("hit");
+            }
+        });
+
+        botonStay.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ejecutarAccion("stay");
+            }
+        });
+
+        botonDouble.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ejecutarAccion("double");
+            }
+        });
+
+        botonNuevo.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                reiniciarRonda();
+                botonAlLobby.setEnabled(true); 
+            }
+        });
+
+        botonAlLobby.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ventana.dispose();
+                Lobby.showOrAskAndCreate(username);
+            }
+        });
+
+        ventana.setVisible(true);
+    }
+
+    private void iniciarRonda() {
+        try {
+            int money = currentSaldo;
+            int bet = Integer.parseInt(cajaBet.getText().trim());
+            currentBet = bet;
+            boolean usedFreePlay = false;
+            if (username != null) {
+                String freeKey = "free_blackjack_" + bet;
+                if (User_Login.getPowerupCount(username, freeKey) > 0) {
+                        User_Login.consumePowerup(username, freeKey, 1);
+                        if (username != null) Game_View.showGamePowerupText(username, "blackjack");
+                    usedFreePlay = true;
+                }
+            }
+
+            if (!usedFreePlay && (money <= 0 || bet <= 0)) {
+                throw new NumberFormatException();
+            }
+            if (!usedFreePlay && bet > money) {
+                JOptionPane.showMessageDialog(ventana, "La apuesta no puede ser mayor que el saldo.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            int moneyForScript = usedFreePlay ? money + bet : money;
+
+            lastMoneyBeforeAction = currentSaldo;
+            String output = runner.runBlackjackStart(moneyForScript, bet);
+            currentStateJson = output;
+            currentSessionId = parseString(output, "session_id");
+            actualizarVista(output);
+            botonStart.setEnabled(false);
+            botonNuevo.setEnabled(true);
+            cajaBet.setEditable(false);
+            ajustarBotonesAccion(output);
+            currentSaldo = parseInt(output, "money");
+            lblSaldo.setText(String.valueOf(currentSaldo));
+
+            if (username != null) {
+                User_Login.actualizarSaldo(username, currentSaldo);
+            }
+
+            applyBjPowerupIfNeeded(lastMoneyBeforeAction, currentSaldo, output);
+            if (username != null) {
+                lblPowerups.setModel(new javax.swing.DefaultComboBoxModel<>(User_Login.getInventoryDisplay(username)));
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(ventana, "Ingrese valores válidos para saldo y apuesta.", "Error", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException | InterruptedException ex) {
+            JOptionPane.showMessageDialog(ventana, "Error al ejecutar el script de Python: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ejecutarAccion(String accion) {
+        try {
+            lastMoneyBeforeAction = currentSaldo;
+            String output = runner.runBlackjackStep(currentSessionId, accion);
+            currentStateJson = output;
+            actualizarVista(output);
+            ajustarBotonesAccion(output);
+            int newMoney = parseInt(output, "money");
+            currentSaldo = newMoney;
+            lblSaldo.setText(String.valueOf(currentSaldo));
+
+            if (username != null) {
+                User_Login.actualizarSaldo(username, currentSaldo);
+            }
+            
+            applyBjPowerupIfNeeded(lastMoneyBeforeAction, newMoney, output);
+        } catch (IOException | InterruptedException ex) {
+            JOptionPane.showMessageDialog(ventana, "Error al ejecutar el script de Python: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void applyBjPowerupIfNeeded(int beforeMoney, int afterMoney, String stateJson) {
+        if (username == null || stateJson == null) return;
+        String result = parseString(stateJson, "result");
+        
+        if (result == null) return;
+        if (!"WIN".equalsIgnoreCase(result.trim())) return;
+
+        int winAmount = afterMoney - beforeMoney;
+        if (winAmount <= 0) return;
+
+        String key = "bj_x2_next_win";
+        int cnt = User_Login.getPowerupCount(username, key);
+        if (cnt > 0) {
+            
+            int newSaldo = beforeMoney + 2 * winAmount + currentBet;
+            User_Login.actualizarSaldo(username, newSaldo);
+            
+            User_Login.consumePowerup(username, key, 1);
+            if (username != null) Game_View.showGamePowerupText(username, "blackjack");
+            
+            currentSaldo = newSaldo;
+            lblSaldo.setText(String.valueOf(currentSaldo));
+            lblMessage.setText(lblMessage.getText() + " | Power-up applied: +$" + winAmount);
+            
+            if (lblPowerups != null) lblPowerups.setModel(new javax.swing.DefaultComboBoxModel<>(User_Login.getInventoryDisplay(username)));
+        }
+    }
+
+    private void reiniciarRonda() {
+        botonStart.setEnabled(true);
+        botonHit.setEnabled(false);
+        botonStay.setEnabled(false);
+        botonDouble.setEnabled(false);
+        botonNuevo.setEnabled(false);
+        cajaBet.setEditable(true);
+        lblPlayer.setText("Jugador: -");
+        lblDealer.setText("Dealer: -");
+        lblTotals.setText("Totales: -");
+        lblMessage.setText("Mensaje: -");
+        
+        User_Login.actualizarSaldo(username, currentSaldo);
+        currentStateJson = null;
+        currentSessionId = null;
+    }
+
+    private void ajustarBotonesAccion(String stateJson) {
+        String phase = parseString(stateJson, "phase");
+        boolean canDouble = parseBoolean(stateJson, "can_double");
+        boolean roundEnd = "ROUND_END".equals(phase);
+        botonHit.setEnabled(!roundEnd && "PLAYER_TURN".equals(phase));
+        botonStay.setEnabled(!roundEnd && "PLAYER_TURN".equals(phase));
+        botonDouble.setEnabled(!roundEnd && "PLAYER_TURN".equals(phase) && canDouble);
+    }
+
+    private void actualizarVista(String stateJson) {
+        int money = parseInt(stateJson, "money");
+        String playerCards = parseArray(stateJson, "player_cards");
+        String dealerCards = parseArray(stateJson, "dealer_cards");
+        int playerTotal = parseInt(stateJson, "player_total");
+        int dealerTotal = parseInt(stateJson, "dealer_total");
+        String phase = parseString(stateJson, "phase");
+        String message = parseString(stateJson, "message");
+        String result = parseString(stateJson, "result");
+
+        currentSaldo = money;
+        lblSaldo.setText(String.valueOf(money));
+        lblPlayer.setText("Jugador: " + playerCards + "   Total jugador: " + playerTotal);
+
+        if ("PLAYER_TURN".equals(phase)) {
+            String dealerVisible = hideDealerSecondCard(dealerCards);
+            lblDealer.setText("Dealer: " + dealerVisible + "   Total visible: ?");
+        } else {
+            lblDealer.setText("Dealer: " + dealerCards + "   Total dealer: " + dealerTotal);
+        }
+
+        lblTotals.setText("Fase: " + phase + "   Resultado: " + result);
+        lblMessage.setText("Mensaje: " + message);
+    }
+
+    private static String hideDealerSecondCard(String cards) {
+        String[] parts = cards.split("\\s*,\\s*");
+        if (parts.length <= 1) {
+            return cards;
+        }
+        return parts[0] + ", ?";
+    }
+
+    private static int parseInt(String json, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+)");
+        Matcher matcher = pattern.matcher(json);
+        if (matcher.find()) {
+            return Integer.parseInt(matcher.group(1));
+        }
+        throw new IllegalArgumentException("Key not found or not an int: " + key);
+    }
+
+    private static boolean parseBoolean(String json, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(true|false)");
+        Matcher matcher = pattern.matcher(json);
+        if (matcher.find()) {
+            return Boolean.parseBoolean(matcher.group(1));
+        }
+        throw new IllegalArgumentException("Key not found or not a boolean: " + key);
+    }
+
+    private static String parseString(String json, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"(.*?)\"");
+        Matcher matcher = pattern.matcher(json);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return "";
+    }
+
+    private static String parseArray(String json, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\\[(.*?)\\]");
+        Matcher matcher = pattern.matcher(json);
+        if (matcher.find()) {
+            String content = matcher.group(1).trim();
+            if (content.isEmpty()) {
+                return "";
+            }
+            String[] parts = content.split(",");
+            StringBuilder result = new StringBuilder();
+            for (String part : parts) {
+                String item = part.trim();
+                if (item.startsWith("\"") && item.endsWith("\"")) {
+                    item = item.substring(1, item.length() - 1);
+                }
+                if (result.length() > 0) {
+                    result.append(", ");
+                }
+                result.append(item);
+            }
+            return result.toString();
+        }
+        return "";
+    }
+}
+
